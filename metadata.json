@@ -1,0 +1,6 @@
+{
+  "name": "Linkflix",
+  "description": "Hybrid video streaming platform and decentralized community app store with automated safety moderation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
