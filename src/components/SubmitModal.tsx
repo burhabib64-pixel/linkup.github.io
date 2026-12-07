@@ -119,7 +119,13 @@ export function SubmitModal({
           },
           body: videoFile,
         });
-        const uploadData = (await uploadRes.json()) as { videoUrl?: string; error?: string };
+        const uploadText = await uploadRes.text();
+        let uploadData: { videoUrl?: string; error?: string } = {};
+        try {
+          uploadData = JSON.parse(uploadText) as { videoUrl?: string; error?: string };
+        } catch {
+          uploadData = { error: uploadText || 'Video file upload failed.' };
+        }
         if (!uploadRes.ok || !uploadData.videoUrl) {
           setErrorMsg(uploadData.error || 'Video file upload failed.');
           setSubmitting(false);
@@ -143,10 +149,16 @@ export function SubmitModal({
         }),
       });
 
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         error?: string;
         moderation?: { engine?: string; summary?: string };
-      };
+      } = {};
+      try {
+        data = JSON.parse(rawText) as typeof data;
+      } catch {
+        data = { error: rawText || 'Unexpected server response.' };
+      }
 
       if (!res.ok) {
         setErrorMsg(data.error || 'Submission blocked by automated moderation.');
@@ -199,10 +211,16 @@ export function SubmitModal({
         }),
       });
 
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         error?: string;
         moderation?: { engine?: string; summary?: string };
-      };
+      } = {};
+      try {
+        data = JSON.parse(rawText) as typeof data;
+      } catch {
+        data = { error: rawText || 'Unexpected server response.' };
+      }
 
       if (!res.ok) {
         setErrorMsg(data.error || 'App link rejected by automated safety moderation.');

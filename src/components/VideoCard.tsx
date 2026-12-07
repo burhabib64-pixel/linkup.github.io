@@ -1,4 +1,5 @@
 import { Flag, Play, Share2 } from 'lucide-react';
+import { useState } from 'react';
 import { formatCompactNumber } from '../shared/moderation';
 import type { VideoItem } from '../shared/types';
 
@@ -11,6 +12,7 @@ interface VideoCardProps {
 
 export function VideoCard({ video, onPlay, onShare, onReport }: VideoCardProps) {
   const isUnderReview = video.moderationStatus === 'under_review';
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
     <article className="group flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors duration-150 hover:border-slate-300">
@@ -20,11 +22,12 @@ export function VideoCard({ video, onPlay, onShare, onReport }: VideoCardProps) 
         aria-label={`Play video ${video.title}`}
         className="relative aspect-video w-full overflow-hidden bg-slate-900 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-inset"
       >
-        {video.thumbnailUrl ? (
+        {video.thumbnailUrl && !imgFailed ? (
           <img
             src={video.thumbnailUrl}
             alt={video.title}
             referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />
         ) : (

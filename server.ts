@@ -1,9 +1,8 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { createServer as createViteServer } from 'vite';
 import {
   evaluateReportEscalation,
   parseHostingProvider,
@@ -21,7 +20,26 @@ import type {
 import { moderateSubmission } from './server/moderationService.ts';
 import { createSeedCatalog } from './server/seedData.ts';
 
-const PORT = Number(process.env.PORT || 3000);
+function resolveServerPort(): number {
+  const portFlagIndex = process.argv.indexOf('--port');
+  if (portFlagIndex !== -1 && process.argv[portFlagIndex + 1]) {
+    const cliPort = Number(process.argv[portFlagIndex + 1]);
+    if (Number.isFinite(cliPort) && cliPort > 0) {
+      return cliPort;
+    }
+  }
+  const envPort = process.env.PORT;
+  const nginxPort = process.env.NGINX_PORT;
+  if (envPort && envPort !== nginxPort) {
+    const parsedEnvPort = Number(envPort);
+    if (Number.isFinite(parsedEnvPort) && parsedEnvPort > 0) {
+      return parsedEnvPort;
+    }
+  }
+  return Number(process.env.DEFAULT_APP_PORT || 3000);
+}
+
+const PORT = resolveServerPort();
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'linkflix-db.json');
 const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
@@ -37,7 +55,16 @@ function loadDatabase(): CatalogPayload {
   }
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
-    return JSON.parse(raw) as CatalogPayload;
+    const parsed = JSON.parse(raw) as Partial<CatalogPayload>;
+    const seed = createSeedCatalog();
+    return {
+      videos: Array.isArray(parsed.videos) ? parsed.videos : seed.videos,
+      apps: Array.isArray(parsed.apps) ? parsed.apps : seed.apps,
+      reports: Array.isArray(parsed.reports) ? parsed.reports : seed.reports,
+      moderationLogs: Array.isArray(parsed.moderationLogs)
+        ? parsed.moderationLogs
+        : seed.moderationLogs,
+    };
   } catch {
     const seed = createSeedCatalog();
     fs.writeFileSync(DB_FILE, JSON.stringify(seed, null, 2), 'utf-8');
@@ -460,7 +487,23 @@ async function startServer(): Promise<void> {
     res.json({ report });
   });
 
+  // Ensure API errors always return clean JSON instead of HTML error pages
+  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (!req.path.startsWith('/api')) {
+      next(err);
+      return;
+    }
+    const status =
+      typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
+        ? err.status
+        : 500;
+    const message =
+      err instanceof Error ? err.message : 'Unexpected server error handling API request.';
+    res.status(status).json({ error: message });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

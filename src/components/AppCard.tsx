@@ -1,4 +1,5 @@
 import { ArrowUpRight, Flag, FolderArchive, Terminal } from 'lucide-react';
+import { useState } from 'react';
 import { formatCompactNumber } from '../shared/moderation';
 import type { AppListing } from '../shared/types';
 
@@ -11,10 +12,11 @@ interface AppCardProps {
 export function AppCard({ app, onInspect, onReport }: AppCardProps) {
   const isTerabox = app.hostProvider === 'Terabox';
   const isUnderReview = app.moderationStatus === 'under_review';
+  const [imgFailed, setImgFailed] = useState(false);
 
   return (
     <article className="flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden transition-colors duration-150 hover:border-slate-300">
-      {app.bannerUrl ? (
+      {app.bannerUrl && !imgFailed ? (
         <button
           type="button"
           onClick={() => onInspect(app)}
@@ -25,6 +27,7 @@ export function AppCard({ app, onInspect, onReport }: AppCardProps) {
             src={app.bannerUrl}
             alt={app.name}
             referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition-transform duration-200 hover:scale-[1.02]"
           />
         </button>
